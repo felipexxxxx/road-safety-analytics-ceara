@@ -63,6 +63,7 @@
       const months=(data.seriesMensais||[]).map(x=>x.mes).filter(m=>!selected||!state.filters.mes.length||state.filters.mes.includes(m));
       return months.map(m=>{const a=basic(observed.get(m)||[]);return {mes:m,...a,percentualGrave:a.acidentes?a.graves/a.acidentes:null};});
     };
+    let showAllTypes=false;
     let lastRows=[],lastStats=null,lastSeries=[],lastMedian=null,lastExecutive=null,lastRoads=[],lastPistas=[];
     const focusTrechos=ts=>[...ts].sort((a,b)=>(state.focus==='volume'?b.acidentes-a.acidentes:state.focus==='high'?b.graves/b.acidentes-a.graves/a.acidentes:a.graves/a.acidentes-b.graves/b.acidentes)||b.acidentes-a.acidentes||a.k.localeCompare(b.k));
     function renderTable(){
@@ -167,8 +168,17 @@
         const pavement=context.filter(r=>/buraco|defeito.*via|pavimento/i.test(r.causa)).length;
         el('[data-readout]').innerHTML='<p class="ld-insight-number">'+pct(priorityRate)+'</p><p class="ld-insight-title">'+priorityLabel+'</p><p class="ld-insight-copy"><strong>'+esc(priority.rotulo)+'</strong>: '+n(priority.acidentes)+' ocorrências, '+n(priority.graves)+' graves/fatais e '+n(priority.mortes)+' mortes no recorte.</p><div class="ld-decision"><strong>Comparação que orienta a vistoria</strong><p>'+comparison+'</p></div><div class="ld-decision"><strong>O que os registros apontam</strong><p>Tipo com mais graves/fatais no trecho: '+esc(type.name)+' ('+n(type.graves)+' em '+n(type.acidentes)+' ocorrências). Causa mais registrada: '+esc(cause.name)+' ('+n(cause.acidentes)+').</p></div><div class="ld-action"><strong>Ação a avaliar</strong>'+action+focus+'</div><button type="button" class="ld-clear" data-investigate="'+esc(priority.k)+'">Investigar este trecho</button>';
 
-        function ranks(selector,list,key,metric='acidentes'){const maximum=metric==='percentualGrave'?1:list[0]?.acidentes||1;el(selector).innerHTML=list.slice(0,5).map(r=>'<button type="button" class="ld-rank" data-filter-kind="'+key+'" data-filter-value="'+esc(r.name)+'" data-hc-suppress="filter" data-tip="'+esc(r.name+'\n'+n(r.acidentes)+' ocorrências · '+pct(r.acidentes/a.acidentes)+' do recorte\n'+n(r.graves)+' graves/fatais · '+pct(r.percentualGrave)+'\n'+n(r.feridos)+' feridos · '+n(r.mortes)+' mortes')+'"><span class="ld-rank-label"><span class="ld-rank-name">'+esc(r.name)+'</span><span class="ld-rank-value">'+(metric==='percentualGrave'?pct(r.percentualGrave):n(r.acidentes))+'</span></span><span class="ld-track"><i style="width:'+100*r[metric]/maximum+'%"></i></span>'+(metric==='percentualGrave'?'<span class="ld-rank-context">'+n(r.graves)+' graves/fatais em '+n(r.acidentes)+' ocorrências</span>':'')+'</button>').join('');}
-        ranks('[data-municipios]',municipality,'municipio');ranks('[data-tipos]',typeRanks,'tipo');
+        function ranks(selector,list,key,metric='acidentes',limit=5,total=a.acidentes){const maximum=metric==='percentualGrave'?1:list[0]?.acidentes||1;el(selector).innerHTML=list.slice(0,limit).map(r=>'<button type="button" class="ld-rank" data-filter-kind="'+key+'" data-filter-value="'+esc(r.name)+'" data-hc-suppress="filter" data-tip="'+esc(r.name+'\n'+n(r.acidentes)+' ocorrências · '+pct(r.acidentes/total)+' do recorte\n'+n(r.graves)+' graves/fatais · '+pct(r.percentualGrave)+'\n'+n(r.feridos)+' feridos · '+n(r.mortes)+' mortes')+'"><span class="ld-rank-label"><span class="ld-rank-name">'+esc(r.name)+'</span><span class="ld-rank-value">'+(metric==='percentualGrave'?pct(r.percentualGrave):n(r.acidentes))+'</span></span><span class="ld-track"><i style="width:'+100*r[metric]/maximum+'%"></i></span>'+(metric==='percentualGrave'?'<span class="ld-rank-context">'+n(r.graves)+' graves/fatais em '+n(r.acidentes)+' ocorrências</span>':'')+'</button>').join('');}
+        ranks('[data-municipios]',municipality,'municipio');const typeReference=showAllTypes?filtered('tipo'):rows;
+        const typeOptions=showAllTypes?ranked(typeReference,'tipo').sort(byVolume):typeRanks;
+        ranks('[data-tipos]',typeOptions,'tipo','acidentes',showAllTypes?typeOptions.length:5,typeReference.length);
+        const allTypes=el('[data-all-types]');
+        allTypes.textContent=showAllTypes?'Mostrar só os destaques':'Ver todos os tipos';
+        allTypes.setAttribute('aria-expanded',String(showAllTypes));
+        el('[data-tipos]').previousElementSibling.querySelector('.ld-panel-desc').textContent=showAllTypes?'Referência sem filtro de tipo · Ctrl+clique combina tipos':'Volume no recorte atual';
+        el('[data-tipos]').querySelectorAll('[data-filter-value]').forEach(button=>{
+          button.setAttribute('aria-pressed',String(state.filters.tipo.includes(button.dataset.filterValue)));
+        });
         ranks('[data-causas]',causeRanks,'causa');ranks('[data-rodovias]',roadRanks,'rodovia','percentualGrave');
         const pistes=ranked(rows,'pista').sort(byVolume);lastPistas=pistes;
         el('[data-pista-alert]').textContent=n(pistes.filter(p=>p.mortes>0).length)+' de '+n(pistes.length)+' tipos de pista com mortes registradas neste recorte.';
@@ -192,8 +202,9 @@
     document.addEventListener('click',e=>{if(!root.contains(e.target)||!e.target.closest('[data-popup],[data-picker]'))closePopup();});
     root.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened){const b=el('[data-picker="'+opened+'"]');closePopup();b?.focus();}});
     root.addEventListener('click',e=>{
+      if(e.target.closest('[data-all-types]')){showAllTypes=!showAllTypes;render();return;}
       const clear=e.target.closest('[data-clear]'),theme=e.target.closest('[data-theme-toggle]'),rank=e.target.closest('[data-filter-kind]'),month=e.target.closest('[data-month]'),sort=e.target.closest('[data-sort]');
-      if(clear){e.stopPropagation();keys.forEach(k=>state.filters[k]=[]);closePopup();options();save();render();}
+      if(clear){e.stopPropagation();showAllTypes=false;keys.forEach(k=>state.filters[k]=[]);closePopup();options();save();render();}
       if(theme){e.stopPropagation();state.theme=state.theme==='dark'?'light':'dark';save();render();}
       if(rank){e.stopPropagation();toggleFilter(rank.dataset.filterKind,rank.dataset.filterValue,e.ctrlKey||e.metaKey);}
       if(month){e.stopPropagation();toggleFilter('mes',month.dataset.month,e.ctrlKey||e.metaKey);}
