@@ -8,6 +8,14 @@ A escolha da PRF equilibra praticidade e relevância: existe fonte oficial, gran
 
 ## Veja o resultado
 
+### Demonstração da prévia HTML · 30 s
+
+Cinco trechos de 10 km concentram 51,4% das 5.513 ocorrências. Veja como os filtros de mês e trecho levam aos seis registros de um segmento da BR-116.
+
+[![Painel de acidentes filtrado por dezembro de 2025 e pelo trecho do km 10 até antes do km 20 da BR-116.](https://raw.githubusercontent.com/felipexxxxx/felipexxxxx/main/demos/road/preview.webp)](https://github.com/felipexxxxx/felipexxxxx/raw/refs/heads/main/demos/road/demo.mp4)
+
+[Baixar vídeo em MP4](https://github.com/felipexxxxx/felipexxxxx/raw/refs/heads/main/demos/road/demo.mp4) · [Ver demonstração e fontes](https://github.com/felipexxxxx/felipexxxxx/tree/main/demos/road)
+
 ![Capa](output/prf/capa_desktop.png)
 
 ![Cards com sparklines](output/prf/sparklines_light.png)
